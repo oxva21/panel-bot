@@ -1,0 +1,13 @@
+{
+  "name": "panel-bot-discord",
+  "private": true,
+  "type": "module",
+  "scripts": { "start": "node --env-file-if-exists=.env server.js" },
+  "engines": { "node": ">=22.12" },
+  "dependencies": {
+    "@discordjs/voice": "^0.19.0",
+    "@snazzah/davey": "^0.1.6",
+    "discord.js": "^14.19.0",
+    "express": "^5.1.0"
+  }
+}
