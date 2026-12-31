@@ -1,1 +1,77 @@
-
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Panel Bot</title>
+<style>
+:root{color-scheme:dark;--bg:#222327;--card:#303136;--inset:#26272b;--line:#44454c;--text:#eef;--dim:#a9abb5;--accent:#5865f2;--ok:#2ba760;--bad:#ed4245}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:14px system-ui,sans-serif;padding:20px}
+header,section,.stat{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px}
+header{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px;margin:14px 0}
+.stat b{display:block;font-size:22px}.stat span,small{color:var(--dim)}
+main{display:grid;grid-template-columns:2fr 1fr;gap:14px;align-items:start}@media(max-width:800px){main{grid-template-columns:1fr}}
+#list{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:10px}
+.guild{background:var(--inset);border:1px solid var(--line);border-radius:10px;padding:12px;text-align:left}
+.guild[aria-pressed=true]{border-color:var(--accent)}.on{color:var(--ok)}
+select,input,textarea,button{width:100%;margin-top:8px;padding:10px;border-radius:8px;border:1px solid var(--line);background:var(--inset);color:var(--text);font:inherit}
+button{cursor:pointer}button.go{background:var(--ok)}button.stop{background:var(--bad)}button.send{background:var(--accent)}
+label.c{display:inline-block;margin:10px 14px 0 0}label.c input{width:auto}
+aside{display:grid;gap:14px}h2{font-size:16px;margin:0 0 10px}#msg{min-height:20px}
+</style>
+</head>
+<body>
+<header><strong id="name">Panel Bot</strong>
+<form id="login" style="display:flex;gap:8px"><input id="pw" type="password" placeholder="Password panel" aria-label="Password panel" style="margin:0"><button style="margin:0;width:auto">Masuk</button></form></header>
+<p id="msg" role="status"></p>
+<div class="stats">
+<div class="stat"><b id="sG">-</b><span>Server</span></div><div class="stat"><b id="sV">-</b><span>Di voice</span></div>
+<div class="stat"><b id="sP">-</b><span>Ping</span></div><div class="stat"><b id="sU">-</b><span>Uptime</span></div>
+<div class="stat"><b id="sR">-</b><span>Room aktif</span></div></div>
+<main>
+<section><h2>Server</h2><div id="list"><small>Masuk dulu untuk melihat server.</small></div></section>
+<aside>
+<section><h2>Kontrol voice</h2>
+<select id="vc" aria-label="Voice channel"></select>
+<label class="c"><input type="checkbox" id="mute"> Mute</label><label class="c"><input type="checkbox" id="deaf"> Deafen</label>
+<button class="go" id="join">Gabung / pindah</button><button class="stop" id="leave">Keluar</button></section>
+<section><h2>Pengumuman</h2>
+<select id="tc" aria-label="Text channel"></select>
+<textarea id="text" rows="4" maxlength="2000" placeholder="Isi pesan" aria-label="Isi pesan"></textarea>
+<button class="send" id="send">Kirim</button></section>
+</aside>
+</main>
+<script>
+const $=id=>document.getElementById(id);let pw='',data,sel,timer;
+async function api(path,body){
+  const r=await fetch('/api/'+path,{method:body?'POST':'GET',headers:{'x-password':pw,'content-type':'application/json'},body:body&&JSON.stringify(body)});
+  const j=await r.json();if(!r.ok)throw Error(j.error);return j;
+}
+const say=t=>$('msg').textContent=t;
+function fill(el,items){
+  const old=el.value;el.replaceChildren(...items.map(c=>new Option(c.name,c.id)));
+  if(items.some(c=>c.id===old))el.value=old;
+}
+function render(){
+  const g=data.guilds.find(x=>x.id===sel)||data.guilds[0];sel=g?.id;
+  $('name').textContent=data.name;$('sG').textContent=data.guilds.length;
+  $('sV').textContent=data.guilds.filter(x=>x.voice).length;$('sP').textContent=data.ping+' ms';
+  $('sU').textContent=new Date(data.uptime*1000).toISOString().slice(11,19);$('sR').textContent=data.rooms;
+  $('list').replaceChildren(...data.guilds.map(x=>{
+    const b=document.createElement('button'),n=document.createElement('strong'),s=document.createElement('div');
+    b.className='guild';b.setAttribute('aria-pressed',x.id===sel);n.textContent=x.name;
+    const v=x.voiceChannels.find(c=>c.id===x.voice);
+    s.textContent=v?'Di voice: '+v.name:'Tidak di voice';s.className=v?'on':'';
+    b.append(n,s);b.onclick=()=>{sel=x.id;render()};return b;
+  }));
+  fill($('vc'),g?.voiceChannels||[]);fill($('tc'),g?.textChannels||[]);
+}
+async function load(){try{data=await api('status');render()}catch(e){say(e.message)}}
+async function act(path,body,done){try{await api(path,body);say(done);setTimeout(load,800)}catch(e){say(e.message)}}
+$('login').onsubmit=e=>{e.preventDefault();pw=$('pw').value;say('');clearInterval(timer);load();timer=setInterval(load,5000)};
+$('join').onclick=()=>act('voice',{guildId:sel,channelId:$('vc').value,mute:$('mute').checked,deaf:$('deaf').checked},'Bot bergabung ke voice.');
+$('leave').onclick=()=>act('voice',{guildId:sel},'Bot keluar dari voice.');
+$('send').onclick=()=>act('announce',{channelId:$('tc').value,message:$('text').value},'Pengumuman terkirim.');
+</script>
+</body>
+</html>
